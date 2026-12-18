@@ -1,0 +1,272 @@
+<title>The Enigma Vault</title>
+<meta name="claude:search" content="A browser puzzle game called The Enigma Vault, a treasure hunt built around constraint satisfaction problems. Players solve eight logic puzzles (number patterns, ciphers, magic square, deduction) to unlock doors, use three hints, and post scores to a local leaderboard. Dark vault look with gold lettering. Similar to an escape-room puzzle game.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+/* Layout: one centred vault chamber, screens swap in place. Single dark look by choice. */
+:root {
+  --bg: #120d0a;
+  --panel: #21160f;
+  --panel-edge: #3a2a1b;
+  --gold: #d7a83d;
+  --light: #f3dfb1;
+  --muted: #bda77b;
+  --green: #6fa35a;
+  --red: #c4604f;
+  --brass: #8d5b21;
+  --brass-hi: #c18a32;
+  --parchment: #f6ead0;
+  --ink: #24170f;
+  --display: "Cinzel", Georgia, "Times New Roman", serif;
+  --body: "EB Garamond", Georgia, "Times New Roman", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  background-image: radial-gradient(ellipse at 50% 0%, #2a1b10 0%, var(--bg) 60%);
+  background-attachment: fixed;
+  color: var(--light);
+  font-family: var(--body);
+  font-size: 19px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 24px;
+}
+#app { max-width: 980px; margin: 0 auto; min-height: calc(100vh - 80px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 14px; }
+h1, h2, h3 { font-family: var(--display); color: var(--gold); margin: 0; text-wrap: balance; letter-spacing: .04em; }
+h1 { font-size: clamp(1.8rem, 6vw, 3.1rem); line-height: 1.15; }
+h2 { font-size: clamp(1.4rem, 4.6vw, 2.1rem); }
+.kicker { font-family: var(--display); letter-spacing: .28em; text-transform: uppercase; color: var(--muted); font-size: .85rem; }
+.lede { font-size: 1.2rem; max-width: 34ch; margin: 8px 0; }
+.muted { color: var(--muted); }
+.treasure { font-size: clamp(2rem, 9vw, 3.4rem); letter-spacing: .2em; margin: 8px 0; }
+.btn {
+  font-family: var(--display); font-weight: 700; letter-spacing: .08em; font-size: .85rem;
+  background: var(--brass); color: #fff3cf; border: 2px solid #b27a30; border-radius: 4px;
+  padding: 12px 22px; min-width: 190px; cursor: pointer;
+  box-shadow: inset 0 1px 0 #ffffff22, 0 2px 0 #0008;
+}
+.btn:hover:not(:disabled) { background: var(--brass-hi); }
+.btn:active:not(:disabled) { transform: translateY(1px); }
+.btn:focus-visible, input:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.btn:disabled { background: #332820; border-color: #3a2a1b; color: #7d6b52; cursor: not-allowed; box-shadow: none; }
+.btn.small { min-width: 0; padding: 10px 16px; }
+.stack { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.field {
+  font-family: var(--body); font-size: 1.2rem; text-align: center; width: min(100%, 460px);
+  background: var(--parchment); color: var(--ink); border: 3px solid #7a5a30; border-radius: 3px; padding: 10px 12px;
+}
+.status { min-height: 1.6em; font-size: 1.1rem; }
+.status.ok { color: var(--green); } .status.bad { color: var(--red); } .status.hint { color: var(--gold); }
+.doors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; width: 100%; margin: 10px 0; }
+@media (max-width: 720px) { .doors { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.door { padding: 16px 8px; min-width: 0; display: flex; flex-direction: column; gap: 4px; align-items: center; line-height: 1.25; }
+.door .n { font-size: 1.5rem; }
+.door .name { font-size: .8rem; }
+.door .st { font-family: var(--body); font-weight: 600; letter-spacing: .04em; font-size: .95rem; }
+.puzzle { white-space: pre-line; font-size: clamp(1.15rem, 3.6vw, 1.5rem); font-weight: 500; max-width: 38ch; margin: 18px 0 12px; }
+.table-wrap { width: min(100%, 560px); overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
+th { font-family: var(--display); font-size: .8rem; letter-spacing: .18em; color: var(--muted); padding: 8px 12px; }
+td { padding: 8px 12px; border-top: 1px solid var(--panel-edge); }
+td.num, th.num { text-align: right; }
+tr.me td { color: var(--gold); font-weight: 600; }
+.modal-bg { position: fixed; inset: 0; background: #000b; display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+.modal { background: var(--parchment); color: var(--ink); border: 3px solid #7a5a30; border-radius: 4px; max-width: 520px; width: 100%; max-height: 86vh; overflow-y: auto; padding: 22px; text-align: left; }
+.modal h3 { color: #5b3a12; margin-bottom: 10px; font-size: 1.15rem; }
+.modal p { margin: 0 0 16px; white-space: pre-line; }
+.modal .row { justify-content: flex-end; }
+.foot { margin-top: 18px; font-size: .95rem; }
+@media (prefers-reduced-motion: no-preference) { #app > * { animation: rise .35s ease both; } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+</style>
+
+<main id="app" aria-live="polite"></main>
+
+<script>
+const LEVELS = [
+  { title: "LEVEL 1 • NUMBER PATTERN", text: "Complete the sequence: 2, 4, 8, 16, ?, ?", answer: "32,64", hint: "Each number is multiplied by 2.",
+    solution: "32, 64\n\nEach term doubles the previous one: 2, 4, 8, 16, 32, 64." },
+  { title: "LEVEL 2 • SYMBOL SEQUENCE", text: "Find the next two symbols: ▲ ● ▲ ● ▲ ? ?", answer: "circle,triangle", hint: "The two symbols alternate.",
+    solution: "circle, triangle\n\nThe pattern alternates triangle, circle, triangle, circle... so after the fifth symbol (triangle) comes circle, then triangle." },
+  { title: "LEVEL 3 • COLOR ARRANGEMENT", text: "Arrange RED, BLUE, GREEN, YELLOW.\nRED is not 1; GREEN is before BLUE; YELLOW is next to RED; BLUE is not 4.", answer: ["green,blue,red,yellow", "green,blue,yellow,red"], hint: "Try placing RED beside YELLOW first.",
+    solution: "There are two valid arrangements:\n\n1. GREEN, BLUE, RED, YELLOW\n- RED is not 1 -> RED is 3. OK\n- GREEN is before BLUE -> GREEN(1) < BLUE(2). OK\n- YELLOW is next to RED -> RED(3) and YELLOW(4) are adjacent. OK\n- BLUE is not 4 -> BLUE is 2. OK\n\n2. GREEN, BLUE, YELLOW, RED\n- RED is not 1 -> RED is 4. OK\n- GREEN is before BLUE -> GREEN(1) < BLUE(2). OK\n- YELLOW is next to RED -> YELLOW(3) and RED(4) are adjacent. OK\n- BLUE is not 4 -> BLUE is 2. OK" },
+  { title: "LEVEL 4 • LOGIC LOCK", text: "Three keys A, B, C have values 1, 2, 3.\nA is not 1. B is greater than A. C is not 3.\nEnter the order from smallest to largest.", answer: "c,a,b", hint: "C cannot be 3, and A cannot be 1.",
+    solution: "C, A, B (smallest to largest)\n\nA is not 1, and C is not 3, so testing values: C=1, A=2, B=3 satisfies A is not 1, B > A (3>2), and C is not 3. Order smallest to largest: C, A, B." },
+  { title: "LEVEL 5 • MAGIC GRID", text: "Use numbers 1–9 once each. Every row, column and diagonal must total 15.\nEnter the middle row.", answer: ["3,5,7", "7,5,3", "1,5,9", "9,5,1"], hint: "A classic 3×3 magic square has 5 in the center.",
+    solution: "There are 4 possible middle rows:\n\n3, 5, 7   |   7, 5, 3   |   1, 5, 9   |   9, 5, 1\n\nValid magic squares:\n\n4 9 2       2 7 6       8 1 6       6 7 2\n3 5 7       9 5 1       3 5 7       1 5 9\n8 1 6       4 3 8       4 9 2       8 3 4\n\nEach square uses numbers 1–9 exactly once, and every row, column and diagonal totals 15." },
+  { title: "LEVEL 6 • DEDUCTION", text: "Four rooms A-D contain one key each. Gold is not A. Silver is after Gold. Bronze is before Silver. Diamond is in D.\nWhich room contains Gold?", answer: "b", hint: "Diamond occupies D, so reason about the remaining order.",
+    solution: "B\n\nDiamond is in D. Among A, B, C we place Gold, Silver, Bronze. Bronze is before Silver, and Silver is after Gold, so the order is Bronze, Gold, Silver or Gold could come before Bronze too -- testing: Gold is not A, so Gold is B or C. Bronze before Silver, Silver after Gold. The consistent assignment is A=Bronze, B=Gold, C=Silver, D=Diamond. So Gold is in room B." },
+  { title: "LEVEL 7 • CIPHER CODE", text: "Decode: △ = A, ○ = B, ★ = C, □ = D, ◇ = E.\nSequence: △ ○ ★ △", answer: "A,B,C,A", hint: "Replace each symbol using the given mapping.",
+    solution: "A,B,C,A\n\nUsing the mapping △=A, ○=B, ★=C, □=D, ◇=E:\n△ ○ ★ △  →  A B C A" },
+  { title: "LEVEL 8 • FINAL VAULT", text: "Final combination: What is the next number?\n3, 6, 12, 24, ?", answer: "48", hint: "The pattern doubles each time.",
+    solution: "48\n\nEach number doubles the previous one: 3, 6, 12, 24, 48." }
+];
+
+const LB_KEY = "enigma-vault-leaderboard-v1";
+const SEED = [{ name: "Subho", score: 1700 }, { name: "Atimabhus", score: 960 }];
+let memLB = null;
+function loadLB() {
+  let data = null;
+  try { const raw = localStorage.getItem(LB_KEY); if (raw) data = JSON.parse(raw); } catch (e) {}
+  if (!Array.isArray(data)) data = memLB || SEED.slice();
+  return data.slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+}
+function saveLB(name, score) {
+  const entries = loadLB(); entries.push({ name, score });
+  entries.sort((a, b) => b.score - a.score);
+  memLB = entries;
+  try { localStorage.setItem(LB_KEY, JSON.stringify(entries)); } catch (e) {}
+  return entries;
+}
+function knownNames() { return [...new Set(loadLB().map(e => e.name).filter(Boolean))]; }
+
+const state = { level: 0, solved: Array(8).fill(false), hints: 3, score: 0, name: "", saved: false };
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const norm = s => s.toLowerCase().replace(/\s+/g, "");
+const btn = (id, label, cls = "") => `<button class="btn ${cls}" id="${id}" type="button">${label}</button>`;
+const on = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener("click", fn); };
+
+function modal(title, body, buttons) {
+  return new Promise(resolve => {
+    const bg = document.createElement("div");
+    bg.className = "modal-bg";
+    bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p>${esc(body)}</p><div class="row"></div></div>`;
+    const row = bg.querySelector(".row");
+    buttons.forEach(([label, val]) => {
+      const b = document.createElement("button");
+      b.className = "btn small"; b.type = "button"; b.textContent = label;
+      b.onclick = () => { bg.remove(); resolve(val); };
+      row.appendChild(b);
+    });
+    document.body.appendChild(bg);
+    row.lastChild.focus();
+  });
+}
+
+function home() {
+  app.innerHTML = `
+    <h1>✦ THE ENIGMA VAULT ✦</h1>
+    <div class="kicker">A CSP Treasure Hunt</div>
+    <p class="lede">Eight locked doors. Eight puzzles. One hidden treasure.</p>
+    <div class="treasure" aria-hidden="true">💎 🗝️ 🏆 💰</div>
+    <div class="stack">${btn("start", "START GAME")}${btn("lb", "LEADERBOARD")}${btn("how", "HOW TO PLAY")}</div>
+    <div class="muted foot">Tip: every puzzle is a constraint satisfaction challenge.</div>`;
+  on("start", nameEntry); on("lb", leaderboard);
+  on("how", () => modal("How to Play",
+    "Solve each puzzle to unlock its door.\n\nEach level is represented as a small constraint satisfaction problem: find an answer that satisfies all the clues.\n\nFor several values, separate them with commas (for example 32,64). Answers ignore capital letters and spaces.\n\nYou have 3 hints. Wrong answers do not end the game.",
+    [["OK", true]]));
+}
+
+function nameEntry() {
+  app.innerHTML = `
+    <h2>WHO GOES THERE?</h2>
+    <p class="muted">Pick your name from the list, or type a new one.</p>
+    <input class="field" id="name" list="names" maxlength="30" autocomplete="off" aria-label="Your name" value="${esc(state.name)}">
+    <datalist id="names">${knownNames().map(n => `<option value="${esc(n)}">`).join("")}</datalist>
+    <div class="status bad" id="st"></div>
+    <div class="stack">${btn("go", "CONTINUE")}${btn("back", "BACK", "small")}</div>`;
+  const input = document.getElementById("name"); input.focus();
+  const go = () => {
+    const n = input.value.trim();
+    if (!n) { document.getElementById("st").textContent = "Please enter a name to continue."; return; }
+    Object.assign(state, { name: n, solved: Array(8).fill(false), hints: 3, score: 0, saved: false });
+    map();
+  };
+  on("go", go); on("back", home);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") go(); });
+}
+
+function map() {
+  const done = state.solved.filter(Boolean).length;
+  const doors = LEVELS.map((L, i) => {
+    const unlocked = i === 0 || state.solved[i - 1];
+    const label = state.solved[i] ? "✓ UNLOCKED" : unlocked ? "🔓 READY" : "🔒 LOCKED";
+    return `<button class="btn door" type="button" data-i="${i}" ${unlocked ? "" : "disabled"}>
+      <span class="n">🚪 ${i + 1}</span><span class="name">${esc(L.title.split("•")[1].trim())}</span><span class="st">${label}</span></button>`;
+  }).join("");
+  app.innerHTML = `
+    <h2>YOUR JOURNEY</h2>
+    <div class="muted">PLAYER: ${esc(state.name)} • ${done} / 8 DOORS UNLOCKED • SCORE ${state.score}</div>
+    <div class="doors">${doors}</div>
+    ${btn("back", "BACK TO TITLE", "small")}`;
+  app.querySelectorAll(".door").forEach(b => b.addEventListener("click", () => play(+b.dataset.i)));
+  on("back", home);
+}
+
+function play(i) {
+  if (i > 0 && !state.solved[i - 1]) return;
+  state.level = i;
+  const L = LEVELS[i];
+  app.innerHTML = `
+    <h2>${esc(L.title)}</h2>
+    <div class="puzzle">${esc(L.text)}</div>
+    <input class="field" id="ans" autocomplete="off" aria-label="Your answer">
+    <div class="muted" style="font-size:.95rem">Enter your answer. For multiple values, use commas</div>
+    <div class="status" id="st"></div>
+    <div class="row">${btn("go", "UNLOCK DOOR")}${btn("hint", "HINT", "small")}${btn("sol", "SEE SOLUTION", "small")}${btn("map", "MAP", "small")}</div>`;
+  const input = document.getElementById("ans"), st = document.getElementById("st");
+  input.focus();
+  const setSt = (t, c) => { st.textContent = t; st.className = "status " + c; };
+  const submit = async () => {
+    const raw = norm(input.value.trim());
+    const accepted = (Array.isArray(L.answer) ? L.answer : [L.answer]).map(norm);
+    if (accepted.includes(raw)) {
+      state.solved[i] = true;
+      state.score += 100 + (state.hints === 3 ? 20 : 0);
+      setSt("✓ CONSTRAINTS SATISFIED — DOOR UNLOCKED!", "ok");
+      await modal("Door Unlocked!", "The ancient lock clicks open.\n\nYou found a clue for the next chamber!", [["OK", true]]);
+      i === LEVELS.length - 1 ? treasure() : map();
+    } else setSt("✗ The constraints are not satisfied. Try again.", "bad");
+  };
+  on("go", submit);
+  input.addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+  on("hint", () => {
+    if (state.hints <= 0) return setSt("No hints remaining.", "bad");
+    state.hints--;
+    setSt(`💡 Hint: ${L.hint}   (${state.hints} left)`, "hint");
+  });
+  on("sol", async () => {
+    const yes = await modal("Reveal Solution?", "Are you sure you want to see the full solution?\nThis will not count against your hints, but it does take away the fun of solving it yourself.", [["NO", false], ["YES, SHOW IT", true]]);
+    if (yes) modal("Solution — " + L.title, L.solution || "No solution text available for this level.", [["CLOSE", true]]);
+  });
+  on("map", map);
+}
+
+function treasure() {
+  if (!state.saved) { saveLB(state.name || "Anonymous", state.score); state.saved = true; }
+  app.innerHTML = `
+    <h1>✦ CONGRATULATIONS! ✦</h1>
+    <div class="kicker">All 8 doors unlocked</div>
+    <div class="treasure" aria-hidden="true">💎 🏆 💰 👑 💎</div>
+    <h2>YOU FOUND THE LOST TREASURE!</h2>
+    <p>${esc(state.name)} — Final Score: ${state.score}</p>
+    <p class="muted">Your logic and patience opened the Enigma Vault.</p>
+    <div class="stack">${btn("lb", "VIEW LEADERBOARD")}${btn("again", "PLAY AGAIN")}</div>`;
+  on("lb", leaderboard); on("again", restart);
+}
+
+function leaderboard() {
+  const rows = loadLB().slice(0, 10).map((e, i) => {
+    const me = state.name && e.name === state.name && e.score === state.score;
+    const medal = ["🥇", "🥈", "🥉"][i] || "";
+    return `<tr class="${me ? "me" : ""}"><td>${medal} #${i + 1}</td><td>${esc(e.name || "?")}</td><td class="num">${e.score || 0}</td></tr>`;
+  }).join("");
+  app.innerHTML = `
+    <h2>🏆 LEADERBOARD 🏆</h2>
+    <div class="table-wrap"><table><thead><tr><th>RANK</th><th>NAME</th><th class="num">SCORE</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="muted" style="font-size:.9rem">Scores are saved in this browser only.</div>
+    ${btn("back", "BACK", "small")}`;
+  on("back", home);
+}
+
+function restart() { Object.assign(state, { level: 0, solved: Array(8).fill(false), hints: 3, score: 0, saved: false }); home(); }
+
+home();
+</script>
